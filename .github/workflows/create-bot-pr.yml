@@ -8,6 +8,11 @@ on:
         required: true
         type: boolean
         default: true
+      existing_run_id:
+        description: Approve this existing pending run instead of creating a PR
+        required: false
+        type: string
+        default: ""
 
 permissions:
   actions: write
@@ -25,6 +30,7 @@ jobs:
           GH_REPOSITORY: ${{ github.repository }}
           GH_API_URL: ${{ github.api_url }}
           ATTEMPT_APPROVAL: ${{ inputs.attempt_approval }}
+          EXISTING_RUN_ID: ${{ inputs.existing_run_id }}
         run: |
           set -euo pipefail
           api() {
@@ -34,6 +40,18 @@ jobs:
               -H "X-GitHub-Api-Version: 2026-03-10" \
               "$@"
           }
+
+          if [[ -n "${EXISTING_RUN_ID}" ]]; then
+            status="$(curl --silent --show-error -o approval-response.json -w '%{http_code}' \
+              -X POST \
+              -H "Accept: application/vnd.github+json" \
+              -H "Authorization: Bearer ${GH_TOKEN}" \
+              -H "X-GitHub-Api-Version: 2026-03-10" \
+              "${GH_API_URL}/repos/${GH_REPOSITORY}/actions/runs/${EXISTING_RUN_ID}/approve")"
+            echo "BOT_EXISTING_RUN_APPROVAL_HTTP=${status}"
+            jq -c '{message,documentation_url,status}' approval-response.json 2>/dev/null || true
+            exit 0
+          fi
 
           branch="bot-pr-${GITHUB_RUN_ID}"
           api -X POST "${GH_API_URL}/repos/${GH_REPOSITORY}/git/refs" \
