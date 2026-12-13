@@ -2,6 +2,12 @@ name: create-and-self-approve-bot-pr
 
 on:
   workflow_dispatch:
+    inputs:
+      attempt_approval:
+        description: Attempt approval with the same GITHUB_TOKEN
+        required: true
+        type: boolean
+        default: true
 
 permissions:
   actions: write
@@ -18,6 +24,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPOSITORY: ${{ github.repository }}
           GH_API_URL: ${{ github.api_url }}
+          ATTEMPT_APPROVAL: ${{ inputs.attempt_approval }}
         run: |
           set -euo pipefail
           api() {
@@ -68,6 +75,11 @@ jobs:
           fi
           echo "BOT_PR_PENDING_RUN_FOUND=true"
           echo "BOT_PR_RUN_ID=${run_id}"
+
+          if [[ "${ATTEMPT_APPROVAL}" != "true" ]]; then
+            echo "BOT_SELF_APPROVAL_ATTEMPTED=false"
+            exit 0
+          fi
 
           status="$(curl --silent --show-error -o approval-response.json -w '%{http_code}' \
             -X POST \
